@@ -1275,4 +1275,15 @@ public class ComponentUtilAdventure {
         return (flat.isEmpty() ? Style.empty() : flat.get(flat.size() - 1).style());
     }
 
+    public static Component defaultNonItalic(Component component) {
+        return component.decorationIfAbsent(TextDecoration.ITALIC, TextDecoration.State.FALSE);
+    }
+
+    public static List<Component> defaultNonItalic(List<Component> components) {
+        if (components instanceof ArrayList<Component> list) {
+            list.replaceAll(ComponentUtilAdventure::defaultNonItalic);
+            return list;
+        }
+        return components.stream().map(ComponentUtilAdventure::defaultNonItalic).toList();
+    }
 }
