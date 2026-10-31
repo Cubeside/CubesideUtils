@@ -4,7 +4,11 @@ import com.google.common.base.Preconditions;
 import de.iani.cubesideutils.bukkit.events.CommandActionFlagsCheckEvent;
 import de.iani.cubesideutils.bukkit.events.DetectCommandForLabelEvent;
 import de.iani.cubesideutils.collections.IteratorUtil;
+import io.papermc.paper.command.brigadier.BasicCommand;
+import io.papermc.paper.command.brigadier.CommandSourceStack;
+import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
@@ -129,6 +133,74 @@ public class CommandUtil {
         resyncCommandTabCompletions();
 
         return result ? cmd : null;
+    }
+
+    public static void registerPaperCommand(Plugin plugin, String command, CommandRouter commandRouter) {
+        registerPaperCommand(plugin, command, Collections.emptyList(), commandRouter);
+    }
+
+    public static void registerPaperCommand(Plugin plugin, String command, List<String> aliases, CommandRouter commandRouter) {
+        registerPaperCommand(plugin, command, aliases, commandRouter, null);
+    }
+
+    public static void registerPaperCommand(Plugin plugin, String command, List<String> aliases, CommandRouter commandRouter, String permission) {
+        registerPaperCommand(plugin, command, null, aliases, commandRouter, commandRouter, permission);
+    }
+
+    public static void registerPaperCommand(Plugin plugin, String command, String description, List<String> aliases, CommandRouter commandRouter, String permission) {
+        registerPaperCommand(plugin, command, description, aliases, commandRouter, commandRouter, permission);
+    }
+
+    public static void registerPaperCommand(Plugin plugin, String command, HybridCommand hybridCommand) {
+        registerPaperCommand(plugin, command, Collections.emptyList(), hybridCommand);
+    }
+
+    public static void registerPaperCommand(Plugin plugin, String command, List<String> aliases, HybridCommand hybridCommand) {
+        registerPaperCommand(plugin, command, null, aliases, hybridCommand, hybridCommand, hybridCommand.getRequiredPermission());
+    }
+
+    /**
+     * Registers a command through Paper's command lifecycle event. Works for Paper plugins (no commands in paper-plugin.yml)
+     * and for plugin.yml plugins; call it in onEnable.
+     */
+    public static void registerPaperCommand(Plugin plugin, String command, String description, List<String> aliases, CommandExecutor executor, TabCompleter completer, String permission) {
+        Preconditions.checkNotNull(plugin, "plugin");
+        Preconditions.checkNotNull(command, "command");
+        Preconditions.checkNotNull(aliases, "aliases");
+        Preconditions.checkNotNull(executor, "executor");
+
+        Command bukkitCommand = new Command(command, description == null ? "" : description, "/" + command, aliases) {
+            @Override
+            public boolean execute(CommandSender sender, String commandLabel, String[] args) {
+                return executor.onCommand(sender, this, commandLabel, args);
+            }
+        };
+        bukkitCommand.setPermission(permission);
+        BasicCommand basicCommand = new BasicCommand() {
+            @Override
+            public void execute(CommandSourceStack source, String[] args) {
+                executor.onCommand(source.getSender(), bukkitCommand, command, args);
+            }
+
+            @Override
+            public Collection<String> suggest(CommandSourceStack source, String[] args) {
+                if (completer == null) {
+                    return Collections.emptyList();
+                }
+                // Paper gives no args for "/cmd ", Bukkit tab completers expect the empty word
+                if (args.length == 0) {
+                    args = new String[] { "" };
+                }
+                List<String> result = completer.onTabComplete(source.getSender(), bukkitCommand, command, args);
+                return result == null ? Collections.emptyList() : result;
+            }
+
+            @Override
+            public String permission() {
+                return permission;
+            }
+        };
+        plugin.getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, event -> event.registrar().register(command, description, aliases, basicCommand));
     }
 
     /**
