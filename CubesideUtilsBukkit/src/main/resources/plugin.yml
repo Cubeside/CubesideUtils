@@ -1,7 +1,7 @@
 name: CubesideUtils
 main: ${mainClass}
 version: ${project.version}
-api-version: 1.13
+api-version: '26.3'
 authors: [${project.author}]
  
 softdepend: [GlobalClient, PlayerUUIDCache]
